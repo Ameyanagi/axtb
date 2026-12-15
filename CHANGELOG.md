@@ -3,10 +3,12 @@
 All notable changes to axtb. Versions follow [Semantic Versioning](https://semver.org); the
 Rust crates, the CLI and the Python package share one version.
 
-## Unreleased (0.3.0)
+## 0.3.0 (2026-12-15)
 
 Result changes decided after 0.2.0, one commit each; each bumps the numerics epochs of the
-methods whose results it may change ("Numerics epochs" at the end).
+methods whose results it may change ("Numerics epochs" at the end). The numerics epochs of this
+release are `gfn2:3`, `gxtb-v1.1:5`, `gxtb-v2.0.1:3` and `gfnff:1`. The qc* requirements are
+those of 0.2.0 (`qcdata>=0.24.0,<0.25`).
 
 ### g-xTB v1.1: no steps in the energy surface (axtb conventions)
 
@@ -158,6 +160,20 @@ methods whose results it may change ("Numerics epochs" at the end).
   5.40 and 29.6 ms instead of 0.26, 1.22, 5.66 and 30.1 ms; the solve for the occupied orbitals
   (the SCF in the axtb conventions) is unchanged; the 24 perf-gate cells (gradients and
   Hessians, 1 and 8 threads) take 0.950-1.015 times as long as without the patch.
+
+### Tests and documents
+
+- The reference matrix compares xtb's Hessian file after projecting translations and rotations
+  out of it once more, and records how much that changed the file (`xtb_file_unprojected`). On
+  an AMD Zen 5 CPU, xtb 6.8.0 leaves the three rotations in its `hessian` file for spherical
+  tops in an axis-aligned orientation (CH4, NH4+, MnO4- and seven more of the matrix), and the
+  comparison failed there for 10 molecules; with the projection the frequencies agree within
+  0.055 cm⁻¹. Where xtb's file is clean, nothing changes.
+- `tests/gxtb_elements.py`, `tests/molden_check.py` and `tests/gxtb_parity_features.py` copy the
+  g-xTB 1.1 parameter files from the program's folder as it is distributed
+  (`tests/programs.py`, `copy_gxtb11_parameters`).
+- `docs/roadmap.md`: what is planned, and in which order.
+- The q-vSZP reference is J. Chem. Phys. 159, 164108 (2023).
 
 ## 0.2.0 (2026-11-19)
 
