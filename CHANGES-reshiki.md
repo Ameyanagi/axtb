@@ -13,6 +13,8 @@ section 5(a) of the GNU GPL v3, incorporated by the LGPL v3, asks for. Run
 - Merged upstream v0.3.0. Kept the optional g-xTB feature, the workspace exclusion for
   vendoring, the validation scripts and the x86 matrix packing limit described below.
   The upstream faer-traits square-root patch is active alongside both GEMM patches.
+- Updated the validation helper for the new g-xTB 1.1 Hessian default. Cross-platform
+  comparisons now flag mismatched numerics identifiers before comparing values.
 
 ## 2026-11-28
 

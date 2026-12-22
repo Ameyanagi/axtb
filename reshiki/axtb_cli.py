@@ -116,7 +116,9 @@ def _response_identity(payload, result):
         conventions = "xtb-6.7.1"
     expected = {"method": method, "conventions": conventions}
     if payload.get("hessian"):
-        default = "numerical" if method == "gxtb-v1.1" else "analytic"
+        default = "analytic"
+        if method == "gxtb-v1.1":
+            default = "numerical" if conventions == "gxtb" else "response"
         expected["hessian_method"] = _canonical_name(
             payload.get("hessian_method"), HESSIAN_NAMES, "hessian_method", default
         )

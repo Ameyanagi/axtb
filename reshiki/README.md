@@ -126,6 +126,7 @@ and `rustc --version` for provenance. It keeps gradients, energy, charges, itera
 frequencies on the Hessian subset, and complete axtb diagnostics. The comparator gates energy at `1e-8 Eh`,
 gradient at `1e-7 Eh/bohr`, and sorted vibrational frequencies at `0.1 cm⁻¹`. These are the lead's chosen
 platform gates. Both dumps must contain the selected runs and matching input fingerprints for each pair.
+Regenerate both dumps with the same numerical version when a method changes its numerics identifier.
 Hessian pairs must have equal frequency counts. At least one numeric pair is required, and the only accepted
 error pair is `unsupported_element` for UF₆ with GFN2. Charges and iterations are reported without limits.
 The comparator exits 1 on a violation. Regenerate older dumps that lack input fingerprints.

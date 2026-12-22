@@ -4,8 +4,8 @@
 Usage: ``python reshiki/platform_compare.py BASE.json OTHER.json [--md report.md]``.
 Numerical gates are |dE| <= 1e-8 Eh, max|dG| <= 1e-7 Eh/bohr, and
 max sorted |dnu| <= 0.1 cm^-1. Charges and iteration counts are reported without
-gates. Input fingerprints must agree. Declared expected error pairs can have
-different diagnostic text across operating systems.
+gates. Input fingerprints and numerics must agree. Declared expected error
+pairs can have different diagnostic text across operating systems.
 """
 
 from __future__ import annotations
@@ -194,6 +194,12 @@ def compare_dumps(
                 for side, kind in ((base_label, left_kind), (other_label, right_kind)):
                     if kind is not None:
                         problems.append(f"{side} error {kind!r} is not a matching declared expected error")
+        elif (
+            left is not None and right is not None and left["result"].get("numerics") != right["result"].get("numerics")
+        ):
+            problems.append(
+                f"numerics mismatch ({left['result'].get('numerics')!r} vs {right['result'].get('numerics')!r})"
+            )
         elif left is not None and right is not None and fingerprints_match:
             group["compared"] += 1
             left_result, right_result = left["result"], right["result"]
