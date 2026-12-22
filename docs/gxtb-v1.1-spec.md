@@ -100,7 +100,10 @@ cd <workdir> && OMP_NUM_THREADS=1 HOME=<dir with .gxtb .basisq .eeq> gxtb -c mol
   are stored packed (lower triangle, row by row). `molden.input` writes d/f Cartesian.
 - **Primitive screening** [C]: pairs with a_i a_j R²/(a_i + a_j) above 25 are skipped in the
   SCF-basis overlap (and its multipoles, presumably), above 20 in the H0 (`sintm_diat_`) and
-  ACP (`calcvacp_`) overlaps. Atom pairs beyond R² = 1600 bohr² are skipped in H0/ACP.
+  ACP (`calcvacp_`) overlaps. Atom pairs beyond R² = 1600 bohr² are skipped in H0/ACP. axtb's
+  program conventions keep these; its default conventions switch the H0 and ACP pairs off with
+  a quintic smoothstep between 20 and 25 instead (`h0::SCREEN_V1_1`), so that the energy has no
+  steps.
 - **Self distance** [C]: the program's packed distance array has 1e-12 bohr on the diagonal and
   the second-order and MFX kernels evaluate same-atom elements with R = 1e-12 (changes onsite
   values by ~1e-12 relative).
@@ -399,7 +402,7 @@ Reproduction: charges 8e-16, printed CN/q_CN/dipole within print precision, 14 m
 
 ### 4.2 q-vSZP basis [C]
 
-M. Müller, A. Hansen, S. Grimme, J. Chem. Phys. 158, 014103 (2023), g-xTB variant (P-Eqs. 9–11).
+M. Müller, A. Hansen, S. Grimme, J. Chem. Phys. 159, 164108 (2023), g-xTB variant (P-Eqs. 9–11).
 
 - CN_basis,A = Σ_{B≠A} ½[1 + erf(−3.75 (R_AB − Rc)/Rc)], Rc = R_A + R_B (`ncoord_basq$RCOV`).
 - q_eff,A = q_A − k_q2 q_A² + k_cn √CN_A + k_qcn q_A CN_A (q = EEQ-BC). Corresponds to P-Eq. 11 with
