@@ -599,18 +599,18 @@ pub(crate) fn hessian(topo: &Topology, model: &Model, xyz: &[[f64; 3]], threads:
     let n = topo.natoms();
     let n3 = 3 * n;
     let mut timings = Vec::new();
-    let t0 = std::time::Instant::now();
+    let t0 = web_time::Instant::now();
     let (ev, st) = energy::evaluate_full(topo, model, xyz, true, true, threads)?;
     let st = st.unwrap();
     timings.push(("energy+gradient", t0.elapsed().as_secs_f64()));
-    let t1 = std::time::Instant::now();
+    let t1 = web_time::Instant::now();
     let ctx = Ctx::new(topo, model, xyz, &st);
     // columns written straight into one column-major buffer (column col = chunk col)
     let mut hbuf = vec![0.0f64; n3 * n3];
     let fill = |col: usize, chunk: &mut [f64]| chunk.copy_from_slice(&ctx.column(col / 3, col % 3));
     threads.install(|| for_slices(&mut hbuf, n3.max(1), threads.parallel(), fill));
     timings.push(("columns", t1.elapsed().as_secs_f64()));
-    let t2 = std::time::Instant::now();
+    let t2 = web_time::Instant::now();
     // EEQ charge response: H -= R^T [M^-1 R]_q
     let mut dipd = vec![[0.0f64; 3]; n3];
     {
@@ -709,10 +709,10 @@ pub(crate) fn numerical_hessian(
     step: f64,
     threads: &Threads,
 ) -> Result<FfHessian> {
-    let t0 = std::time::Instant::now();
+    let t0 = web_time::Instant::now();
     let reference = energy::evaluate(topo, model, xyz, true, threads)?;
     let mut timings = vec![("energy+gradient", t0.elapsed().as_secs_f64())];
-    let t1 = std::time::Instant::now();
+    let t1 = web_time::Instant::now();
     // gradient and EEQ dipole (about the origin) of a displaced structure
     let point = |x: &[[f64; 3]]| -> Result<(Vec<[f64; 3]>, [f64; 3])> {
         let e = energy::evaluate(topo, model, x, true, &Threads::sequential())?;

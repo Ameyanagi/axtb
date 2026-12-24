@@ -37,7 +37,7 @@ pub(crate) fn analytic_hessian(
     let r = resp.scc_response(true)?;
     let dipd = resp.dipole_derivatives(&r.ds);
     let mut timings = r.timings.clone();
-    let t0 = std::time::Instant::now();
+    let t0 = web_time::Instant::now();
     let nat = mol.nat();
     let n3 = 3 * nat;
     let nxi = resp.nxi();
@@ -88,7 +88,7 @@ pub(crate) fn explicit(
     let bas = &model.basis;
     let n3 = 3 * mol.nat();
     let parallel = threads > 1;
-    let t0 = std::time::Instant::now();
+    let t0 = web_time::Instant::now();
     let mut h = extra_hessian.to_vec();
     h.resize(n3 * n3, 0.0);
     let vao = crate::xtb::vao(&st.pot, bas);
@@ -110,7 +110,7 @@ pub(crate) fn explicit(
         parallel,
     );
     timings.push(("explicit: integrals", t0.elapsed().as_secs_f64()));
-    let t0 = std::time::Instant::now();
+    let t0 = web_time::Instant::now();
     let tg = model.term_geometry(mol, geo, parallel);
     let s = st.moments();
     let h2 = &mut Chain2 { h: &mut h, jacobians: &resp.jacobians };

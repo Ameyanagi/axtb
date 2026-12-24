@@ -214,7 +214,7 @@ impl Calculator {
         }
         let start = self.take_start();
         self.mol.set_positions(positions)?;
-        let t0 = std::time::Instant::now();
+        let t0 = web_time::Instant::now();
         let mut out = match opts.method.unwrap_or(HessianMethod::Analytic) {
             HessianMethod::Numerical => {
                 self.numerical_hessian(start, opts.step.unwrap_or(NUMERICAL_STEP), opts.accuracy)
@@ -236,7 +236,7 @@ impl Calculator {
         let threads = scf.threads;
         let run = || -> Result<(Hessian, ScfGuess)> {
             let extra = &self.extra;
-            let t0 = std::time::Instant::now();
+            let t0 = web_time::Instant::now();
             // a guess from a distant geometry can hurt; retry once from scratch
             let ladder = RetryLadder::warm_then_fresh(start.is_some());
             let ((reference, st), _) = ladder.climb(|rung| {
@@ -272,7 +272,7 @@ impl Calculator {
         let mut scf = self.scf_options(&Want::ENERGY);
         scf.accuracy = accuracy.unwrap_or(NUMERICAL_ACCURACY).min(scf.accuracy);
         scf.threads = 1;
-        let t0 = std::time::Instant::now();
+        let t0 = web_time::Instant::now();
         let reference = self.threads.install(|| self.run(&self.mol, &scf, start.as_ref(), true))?;
         let mut timings = vec![("reference scf", t0.elapsed().as_secs_f64())];
         let guess = reference.guess();
@@ -282,7 +282,7 @@ impl Calculator {
             let r = self.run(&mol, &scf, Some(&guess), true)?;
             Ok((r.gradient.unwrap(), r.dipole))
         };
-        let t0 = std::time::Instant::now();
+        let t0 = web_time::Instant::now();
         let parallel = self.threads.parallel();
         let nh = self.threads.install(|| {
             fd::numerical_hessian(&self.mol.positions, step, fd::Displacement::ForwardBack, parallel, point)

@@ -64,7 +64,7 @@ pub use response::{
 pub use task::{HessianTask, MoldenTask, Task, ThermoSettings, VibSettings};
 
 use axtb::units::{reference::MCTC_AATOAU, AATOAU};
-use std::time::Instant;
+use web_time::Instant;
 
 /// The numerics epoch of each method ([`numerics`], "Numerics epochs" above): bumped by every
 /// commit classed R or M that changes that method's results, never by a B commit.

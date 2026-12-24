@@ -24,6 +24,7 @@ default = ["gxtb"]
 gxtb = ["dep:axtb-gxtb"]
 
 [dependencies]
+web-time = { workspace = true }
 axtb = { workspace = true }
 # GFN-FF (method "gfnff")
 axtb-gfnff = { workspace = true }

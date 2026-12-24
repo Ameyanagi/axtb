@@ -23,6 +23,7 @@ name = "axtb_gxtb"
 path = "src/lib.rs"
 
 [dependencies]
+web-time = { workspace = true }
 axtb = { workspace = true }
 axtb-base = { workspace = true, features = ["linalg"] }
 axtb-d4 = { workspace = true }

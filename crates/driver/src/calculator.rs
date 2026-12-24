@@ -15,7 +15,7 @@ use axtb::method::{
     SinglePoint, TermKind, Try, Want, WavefunctionData,
 };
 use axtb::ToMolden;
-use std::time::Instant;
+use web_time::Instant;
 
 pub use axtb::method::Wavefunction;
 
