@@ -19,6 +19,7 @@ name = "axtb_base"
 path = "src/lib.rs"
 
 [dependencies]
+web-time = { workspace = true }
 # the thread pools and deterministic parallel loops (`threads`)
 rayon = "1.10"
 # the dense linear algebra of `linalg` (feature `linalg`)

@@ -36,7 +36,7 @@ use axtb::{Error, HessianMethod, HessianOptions, Molecule, Result};
 use axtb_base::fd;
 use axtb_base::threads::Threads;
 use faer::Par;
-use std::time::Instant;
+use web_time::Instant;
 
 impl crate::scf::Energies {
     /// The terms with their names as the axtb front ends report them: every term a piece of the

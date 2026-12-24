@@ -92,7 +92,7 @@ pub(crate) fn response_hessian(
     let r = resp.scc_response(false)?;
     let dipd = resp.dipole_derivatives(&r.ds);
     let mut timings = r.timings.clone();
-    let t0 = std::time::Instant::now();
+    let t0 = web_time::Instant::now();
     let lay = resp.lay;
     let nat = lay.nat;
     let n3 = 3 * nat;

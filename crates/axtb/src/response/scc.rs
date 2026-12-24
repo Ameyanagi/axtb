@@ -568,10 +568,10 @@ impl Response<'_> {
     /// Solve the coupled-perturbed SCC equations for all displacements.
     pub fn scc_response(&self, skeleton_hessian: bool) -> Result<SccResponse> {
         let mut timings = Vec::new();
-        let mut t0 = std::time::Instant::now();
-        let mut lap = |name: &'static str, t0: &mut std::time::Instant| {
+        let mut t0 = web_time::Instant::now();
+        let mut lap = |name: &'static str, t0: &mut web_time::Instant| {
             timings.push((name, t0.elapsed().as_secs_f64()));
-            *t0 = std::time::Instant::now();
+            *t0 = web_time::Instant::now();
         };
         let chi0 = self.chi0();
         lap("chi0", &mut t0);

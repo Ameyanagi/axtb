@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 //! Wall time per named phase (the `timings` of a calculation).
 
-use std::time::Instant;
+use web_time::Instant;
 
 /// Wall time per phase (seconds), in the order the phases first ran.
 pub type Timings = Vec<(&'static str, f64)>;

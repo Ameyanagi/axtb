@@ -477,10 +477,10 @@ pub fn evaluate_full(
     let p = &model.param;
     let thr = &model.thr;
     let mut timings = Vec::new();
-    let mut t = std::time::Instant::now();
-    let mut lap = |name: &'static str, t: &mut std::time::Instant| {
+    let mut t = web_time::Instant::now();
+    let mut lap = |name: &'static str, t: &mut web_time::Instant| {
         timings.push((name, t.elapsed().as_secs_f64()));
-        *t = std::time::Instant::now();
+        *t = web_time::Instant::now();
     };
     let mut e = Energies::default();
     let mut grad = vec![[0.0f64; 3]; n];

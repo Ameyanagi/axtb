@@ -76,7 +76,7 @@ impl Setup {
     }
 
     fn response_columns(&self, r: &ScfResult, step: f64, cpks: CpksOptions, parallel: bool) -> Result<HessianParts> {
-        let t0 = std::time::Instant::now();
+        let t0 = web_time::Instant::now();
         let n = self.nao;
         let nat = self.mol.nat();
         let n3 = 3 * nat;
@@ -84,7 +84,7 @@ impl Setup {
         let cp = Cpks::new(seq, r, cpks, Par::Seq);
         let w = seq.energy_weighted_density(r);
         let mut timings = vec![("response setup", t0.elapsed().as_secs_f64())];
-        let t0 = std::time::Instant::now();
+        let t0 = web_time::Instant::now();
         let column = |y: usize| -> Result<(Vec<f64>, [f64; 3])> {
             // the setups at R + h e_y and R - h e_y (in that order)
             let displaced = |d: f64| -> Result<Setup> {
@@ -165,7 +165,7 @@ impl Default for AnalyticOptions {
 impl Setup {
     fn analytic_columns(&self, r: &ScfResult, opts: &AnalyticOptions, parallel: bool) -> Result<HessianParts> {
         let mut timings: Timings = Vec::new();
-        let t0 = std::time::Instant::now();
+        let t0 = web_time::Instant::now();
         let n = self.nao;
         let nat = self.mol.nat();
         let n3 = 3 * nat;
@@ -175,7 +175,7 @@ impl Setup {
         cp.keep_solution = opts.symmetric;
         let cp = cp;
         timings.push(("tangents", t0.elapsed().as_secs_f64()));
-        let t0 = std::time::Instant::now();
+        let t0 = web_time::Instant::now();
         let dim = an.lay.dim();
         let nsh = an.lay.nsh;
         // per displacement x: c^x, c^x + K b^x, the Mulliken analysis s^x of dP^x and the
@@ -196,10 +196,10 @@ impl Setup {
             f64,
             Option<(Vec<f32>, Vec<f32>)>,
         )> {
-            let t = std::time::Instant::now();
+            let t = web_time::Instant::now();
             let mut d = an.displacement(x)?;
             let tp = t.elapsed().as_secs_f64();
-            let t = std::time::Instant::now();
+            let t = web_time::Instant::now();
             let fy: Vec<Mat<f64>> = d.f.iter().map(|f| to_mat(n, f)).collect();
             let sy = to_mat(n, &d.s);
             (d.f, d.s) = (Vec::new(), Vec::new());
@@ -286,7 +286,7 @@ impl Setup {
         let f = if t_pert + t_resp > 0.0 { t_pert / (t_pert + t_resp) } else { 0.0 };
         timings.push(("perturbations", wall * f));
         timings.push(("response", wall * (1.0 - f)));
-        let t0 = std::time::Instant::now();
+        let t0 = web_time::Instant::now();
         // SCC couplings b^x.K b^y + c^x.b^y + b^x.c^y = B U^T + C B^T (U = C + K B) and the
         // response's potential terms (c^x + K b^x).s^y + b^x_q.v^y = U S^T + B_q V^T
         {

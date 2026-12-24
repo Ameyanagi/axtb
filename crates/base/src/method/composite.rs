@@ -16,7 +16,7 @@ use super::{
 use crate::threads::Threads;
 use crate::{Error, Result};
 use std::sync::Arc;
-use std::time::Instant;
+use web_time::Instant;
 
 /// A named value of a composite's description.
 #[derive(Clone, Debug, PartialEq)]
