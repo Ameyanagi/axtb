@@ -790,7 +790,7 @@ mod tests {
         }
         let lib = Lapack::from_env().unwrap().expect("no LAPACK library");
         eprintln!("library: {}", lib.describe());
-        let n = 240;
+        let n = if cfg!(all(target_os = "macos", feature = "accelerate")) { 603 } else { 240 };
         let mut seed = 7u64;
         let mut rnd = || {
             seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);

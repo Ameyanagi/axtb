@@ -3,9 +3,7 @@
 //! same response fields, the error kinds, and a stateful calculator that gives the one-shot
 //! results.
 
-use axtb_driver::{run, Error, Method, Request};
-#[cfg(feature = "gxtb")]
-use axtb_driver::{Calculator, Task};
+use axtb_driver::{run, Calculator, Error, Method, Request, Task};
 
 fn water() -> Request {
     Request::new(vec![8, 1, 1], vec![[0.0, 0.0, 0.22], [0.0, 1.43, -0.89], [0.0, -1.43, -0.89]])
@@ -294,4 +292,30 @@ fn numerics_in_every_response() {
     let mut calc = Calculator::new(&with("gxtb-v1.1")).unwrap();
     assert_eq!(calc.numerics(), "gxtb-v1.1:5");
     assert_eq!(calc.compute(&water().positions, &Task::default()).unwrap().numerics, "gxtb-v1.1:5");
+}
+
+#[test]
+fn md_prediction_only_changes_the_supplied_warm_start() {
+    let req = Request { accuracy: Some(0.01), ..with("gfn2") };
+    let mut calc = Calculator::new(&req).unwrap();
+    let ordinary = Task { gradient: true, ..Task::default() };
+    let predicted = Task { md_prediction: true, ..ordinary.clone() };
+    calc.compute(&req.positions, &ordinary).unwrap();
+    let wf = calc.wavefunction().unwrap();
+    let mut next = req.positions.clone();
+    next[1][1] += 0.01;
+    let mut run = |task: &Task| {
+        calc.set_wavefunction(&wf).unwrap();
+        calc.compute(&next, task).unwrap()
+    };
+    let reference = run(&ordinary);
+    let md = run(&predicted);
+    let after = run(&ordinary);
+    assert_eq!(md.scf.unwrap().guess, "previous");
+    assert!((md.energy.unwrap() - reference.energy.unwrap()).abs() < 1e-9);
+    assert_eq!(reference.energy, after.energy);
+    assert_eq!(reference.gradient, after.gradient);
+    for (a, b) in md.gradient.unwrap().iter().flatten().zip(reference.gradient.unwrap().iter().flatten()) {
+        assert!((a - b).abs() < 1e-6);
+    }
 }

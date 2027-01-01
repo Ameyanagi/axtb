@@ -65,20 +65,26 @@ pub fn weighted_outer(c: MatRef<'_, f64>, w: &[f64], out: &mut Mat<f64>, par: Pa
 pub fn weighted_outer_sym(c: MatRef<'_, f64>, w: &[f64], out: &mut Mat<f64>, par: Par) {
     use faer::linalg::matmul::triangular::{matmul, BlockStructure};
     let n = c.nrows();
-    weighted_columns(c, w, |cw, cc| {
-        let rect = BlockStructure::Rectangular;
-        matmul(
-            out.as_mut(),
-            BlockStructure::TriangularLower,
-            faer::Accum::Replace,
-            cw,
-            rect,
-            cc.transpose(),
-            rect,
-            1.0,
-            par,
-        )
-    });
+    #[cfg(all(target_os = "macos", feature = "accelerate"))]
+    let done = super::lapack::accelerate::density(c, w, out);
+    #[cfg(not(all(target_os = "macos", feature = "accelerate")))]
+    let done = false;
+    if !done {
+        weighted_columns(c, w, |cw, cc| {
+            let rect = BlockStructure::Rectangular;
+            matmul(
+                out.as_mut(),
+                BlockStructure::TriangularLower,
+                faer::Accum::Replace,
+                cw,
+                rect,
+                cc.transpose(),
+                rect,
+                1.0,
+                par,
+            )
+        });
+    }
     for j in 1..n {
         for i in 0..j {
             out[(i, j)] = out[(j, i)];

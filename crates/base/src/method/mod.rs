@@ -295,6 +295,9 @@ pub enum QuadrupoleForm {
 /// electronic structure).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Want {
+    /// The supplied GFN2 moments extrapolate consecutive MD steps. Allow
+    /// stronger mixing on this warm start while keeping the SCF thresholds.
+    pub md_prediction: bool,
     /// The analytic gradient.
     pub gradient: bool,
     /// The converged orbitals with their basis ([`Electronic::orbitals`]).
@@ -311,8 +314,14 @@ pub struct Want {
 
 impl Want {
     /// The energy alone.
-    pub const ENERGY: Want =
-        Want { gradient: false, orbitals: false, bond_orders: false, overlap: false, hamiltonian: false };
+    pub const ENERGY: Want = Want {
+        md_prediction: false,
+        gradient: false,
+        orbitals: false,
+        bond_orders: false,
+        overlap: false,
+        hamiltonian: false,
+    };
     /// The energy and the gradient.
     pub const GRADIENT: Want = Want { gradient: true, ..Want::ENERGY };
 

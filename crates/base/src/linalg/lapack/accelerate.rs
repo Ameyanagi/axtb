@@ -39,6 +39,9 @@ lapack!(dtrsm(side: *const c_char, uplo: *const c_char, trans: *const c_char, di
     m: *const FInt, n: *const FInt, alpha: *const f64, a: *const f64, lda: *const FInt,
     b: *mut f64, ldb: *const FInt); L, L, L, L);
 
+lapack!(dsyrk(uplo: *const c_char, trans: *const c_char, n: *const FInt, k: *const FInt, alpha: *const f64,
+    a: *const f64, lda: *const FInt, beta: *const f64, c: *mut f64, ldc: *const FInt); L,L);
+
 type Get = unsafe extern "C" fn() -> c_uint;
 type Set = unsafe extern "C" fn(c_uint) -> c_int;
 
@@ -113,4 +116,71 @@ fn restores_threading_after_solver_errors() {
     });
     assert_eq!(result.unwrap_err(), "test");
     assert_eq!(mode(), before);
+}
+
+/// Closed-shell density with uniform occupation, using the occupied columns directly.
+pub(in crate::linalg) fn density(c: faer::MatRef<'_, f64>, w: &[f64], out: &mut faer::Mat<f64>) -> bool {
+    let n = c.nrows();
+    if n < 200 || w.is_empty() || !w.iter().all(|&v| v == 2.0) {
+        return false;
+    }
+    let Ok(Some(lib)) = Lapack::from_env() else {
+        return false;
+    };
+    let Some(c) = c.try_as_col_major() else {
+        return false;
+    };
+    assert!(w.len() <= c.ncols() && out.shape() == (n, n));
+    let Ok(lda) = FInt::try_from(c.col_stride()) else {
+        return false;
+    };
+    let (Ok(n), Ok(k), Ok(ldc)) = (FInt::try_from(n), FInt::try_from(w.len()), FInt::try_from(out.col_stride())) else {
+        return false;
+    };
+    if lda < n {
+        return false;
+    }
+    lib.with_threads(1, || {
+        // SAFETY: column-major c has at least k columns, out is n x n and fully
+        // initialized. The lower triangle is overwritten without reading it.
+        unsafe {
+            dsyrk(
+                &(b'L' as c_char),
+                &(b'N' as c_char),
+                &n,
+                &k,
+                &2.0,
+                c.as_ptr(),
+                &lda,
+                &0.0,
+                out.as_mut().as_ptr_mut(),
+                &ldc,
+                1,
+                1,
+            )
+        }
+        Ok(())
+    })
+    .is_ok()
+}
+
+#[test]
+fn density_uses_only_doubly_occupied_columns() {
+    if linked().is_none() {
+        return;
+    }
+    let (n, k) = (211, 93);
+    let coeff = faer::Mat::from_fn(n, n, |i, j| if j < k { ((i * 11 + j * 13) % 41) as f64 / 41.0 } else { f64::NAN });
+    let mut out = faer::Mat::zeros(n, n);
+    let mut weights = vec![2.0; k];
+    assert!(density(coeff.as_ref(), &weights, &mut out));
+    for j in 0..n {
+        for i in j..n {
+            let expected: f64 = (0..k).map(|r| 2.0 * coeff[(i, r)] * coeff[(j, r)]).sum();
+            assert!((out[(i, j)] - expected).abs() < 1e-12);
+        }
+    }
+    weights[k - 1] = 1.999999;
+    assert!(!density(coeff.as_ref(), &weights, &mut out));
+    assert!(!density(coeff.transpose(), &vec![2.0; k], &mut out));
 }

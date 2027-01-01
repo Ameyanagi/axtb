@@ -107,6 +107,9 @@ pub struct MoldenTask {
 /// brings the overlap).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Task {
+    /// The supplied GFN2 moments extrapolate consecutive MD steps. Allow
+    /// stronger mixing on this warm start while keeping the SCF thresholds.
+    pub md_prediction: bool,
     pub gradient: bool,
     pub hessian: Option<HessianTask>,
     pub molden: Option<MoldenTask>,
@@ -170,6 +173,7 @@ impl Task {
             file: req.molden_file.clone(),
         });
         Ok(Self {
+            md_prediction: false,
             gradient: req.gradient,
             hessian,
             molden,

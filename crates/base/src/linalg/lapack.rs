@@ -44,7 +44,7 @@ use std::ffi::{c_void, CStr, CString};
 use std::sync::OnceLock;
 
 #[cfg(all(target_os = "macos", feature = "accelerate"))]
-mod accelerate;
+pub(super) mod accelerate;
 
 type FInt = c_int;
 type L = usize; // hidden Fortran character-length argument
@@ -528,6 +528,21 @@ impl LapackEig {
         let ldai = lda as FInt;
         let c = |b: u8| b as c_char;
         assert!(lda >= n.max(1) && a.len() >= lda * n.saturating_sub(1) + n && w.len() >= n);
+        // Accelerate's upper-triangle reduction and reflector application are
+        // faster on Apple silicon. Mirror in tiles to keep both sides cache-local.
+        #[cfg(all(target_os = "macos", feature = "accelerate"))]
+        let uplo = {
+            for start in (0..n).step_by(32) {
+                for j in start..n {
+                    for i in start..j.min(start + 32) {
+                        a[j * lda + i] = a[i * lda + j];
+                    }
+                }
+            }
+            c(b'U')
+        };
+        #[cfg(not(all(target_os = "macos", feature = "accelerate")))]
+        let uplo = c(b'L');
         // SAFETY: the library's documented routines on `a` (n x n at leading dimension lda,
         // checked above), `d`, `e`, `tau` and `z` (n x n) of this size, and work arrays of the
         // sizes the routines asked for
@@ -538,7 +553,7 @@ impl LapackEig {
             let mut qi: [FInt; 1] = [0];
             let m1: FInt = -1;
             (lib.dsytrd)(
-                &c(b'L'),
+                &uplo,
                 &ni,
                 a.as_mut_ptr(),
                 &ldai,
@@ -569,7 +584,7 @@ impl LapackEig {
             let liw = (qi[0] as usize).max(1);
             (lib.dormtr)(
                 &c(b'L'),
-                &c(b'L'),
+                &uplo,
                 &c(b'N'),
                 &ni,
                 &ni,
@@ -595,7 +610,7 @@ impl LapackEig {
             let lwi = self.work.len() as FInt;
             let liwi = self.iwork.len() as FInt;
             (lib.dsytrd)(
-                &c(b'L'),
+                &uplo,
                 &ni,
                 a.as_mut_ptr(),
                 &ldai,
@@ -633,7 +648,7 @@ impl LapackEig {
                 let ki = kk as FInt;
                 (lib.dormtr)(
                     &c(b'L'),
-                    &c(b'L'),
+                    &uplo,
                     &c(b'N'),
                     &ni,
                     &ki,

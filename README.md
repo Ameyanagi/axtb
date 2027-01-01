@@ -341,9 +341,10 @@ process, xtb conventions, seconds):
 - **Apple Accelerate on macOS** is available through the `accelerate` Cargo feature
   on `axtb-driver`, `axtb` and `axtb-base`. ReShiki enables it for macOS workers.
   For SCF problems with at least 200 basis functions, macOS 15 or later uses the
-  linked system LAPACK. The solver limits BLAS to one thread for each call and
-  restores the previous setting afterward. Other calculation stages retain the
-  configured thread count. Smaller problems, macOS 14 and failed solves use faer.
+  linked system LAPACK. Uniformly doubly occupied columns also use Accelerate
+  for the symmetric density product. Each Accelerate call uses single-threaded
+  BLAS and restores the previous setting afterward. Other calculation stages
+  retain the configured thread count. Smaller problems, macOS 14 and failed solves use faer.
   Run `cargo test --release -p axtb-base --features accelerate --lib linalg` to
   check the solver against faer. The macOS tests were run on Apple M4.
 - **A LAPACK library for the SCF eigensolver on Linux** (optional): `AXTB_LAPACK=<path or soname>`

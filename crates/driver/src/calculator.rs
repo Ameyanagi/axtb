@@ -291,6 +291,7 @@ impl Calculator {
             return Err(input(format!("positions must have one row per atom ({nat}), not {}", positions.len())));
         }
         let want = Want {
+            md_prediction: task.md_prediction,
             gradient: task.gradient || task.hessian.is_some(),
             orbitals: task.molden.is_some() || task.orbitals,
             bond_orders: task.bond_orders,
