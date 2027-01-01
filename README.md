@@ -47,7 +47,10 @@ during development; the report's GPU rows come from it).
 ## Install
 
 The default build requires Rust 1.89 or newer ([rustup](https://rustup.rs)) and Cargo.
-The ReShiki fork also offers an optional Apple Accelerate backend for macOS.
+The ReShiki fork's optional `accelerate` feature **requires macOS 13.3 or later**.
+Set `MACOSX_DEPLOYMENT_TARGET=13.3` or higher when building with this feature.
+The executable links the new LAPACK symbols at load time, before runtime solver
+selection. For deployment to earlier macOS releases, build without `accelerate`.
 See [Threads](#threads) for solver selection and fallback.
 
 **Released builds.** The Python package from PyPI, with wheels for x86-64 Linux
@@ -344,7 +347,9 @@ process, xtb conventions, seconds):
   linked system LAPACK. Uniformly doubly occupied columns also use Accelerate
   for the symmetric density product. Each Accelerate call uses single-threaded
   BLAS and restores the previous setting afterward. Other calculation stages
-  retain the configured thread count. Smaller problems, macOS 14 and failed solves use faer.
+  retain the configured thread count. On macOS 13.3 through 14, the executable
+  loads but uses faer because per-thread BLAS controls require macOS 15.
+  Smaller problems and failed LAPACK solves also use faer.
   Run `cargo test --release -p axtb-base --features accelerate --lib linalg` to
   check the solver against faer. The macOS tests were run on Apple M4.
 - **A LAPACK library for the SCF eigensolver on Linux** (optional): `AXTB_LAPACK=<path or soname>`
