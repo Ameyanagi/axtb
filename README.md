@@ -46,9 +46,9 @@ during development; the report's GPU rows come from it).
 
 ## Install
 
-axtb is built with Rust 1.89 or newer ([rustup](https://rustup.rs)) and needs nothing outside
-Cargo: no Fortran compiler, no BLAS or LAPACK. It is developed and tested on x86-64 Linux;
-other platforms are untested.
+The default build requires Rust 1.89 or newer ([rustup](https://rustup.rs)) and Cargo.
+The ReShiki fork also offers an optional Apple Accelerate backend for macOS.
+See [Threads](#threads) for solver selection and fallback.
 
 **Released builds.** The Python package from PyPI, with wheels for x86-64 Linux
 (manylinux_2_28: glibc 2.28 or newer; Python 3.11 or newer, one abi3 wheel for all versions);
@@ -338,7 +338,15 @@ process, xtb conventions, seconds):
   well, with no warning (taxol, GFN2-xTB: analytic 2.89 s on 1 thread, 0.87 s on 8 on the
   laptop; numerical 39.7 s on 1 thread and 5.2 s on 8 on the node, `bench/results/hessian.json`;
   on a whole node 1.5 s on 32 threads and 1.1 s on 64, `bench/results/cluster-9985wx`).
-- **A LAPACK library for the SCF eigensolver** (optional): `AXTB_LAPACK=<path or soname>`
+- **Apple Accelerate on macOS** is available through the `accelerate` Cargo feature
+  on `axtb-driver`, `axtb` and `axtb-base`. ReShiki enables it for macOS workers.
+  For SCF problems with at least 200 basis functions, macOS 15 or later uses the
+  linked system LAPACK. The solver limits BLAS to one thread for each call and
+  restores the previous setting afterward. Other calculation stages retain the
+  configured thread count. Smaller problems, macOS 14 and failed solves use faer.
+  Run `cargo test --release -p axtb-base --features accelerate --lib linalg` to
+  check the solver against faer. The macOS tests were run on Apple M4.
+- **A LAPACK library for the SCF eigensolver on Linux** (optional): `AXTB_LAPACK=<path or soname>`
   names Intel MKL (`libmkl_rt`), OpenBLAS, or AMD AOCL's `libflame.so` together with
   `AXTB_LAPACK_BLAS=<libblis-mt.so>`. The library is opened at run time (nothing is linked) and
   solves the SCF's symmetric eigenproblems from 200 basis functions on, threaded with the

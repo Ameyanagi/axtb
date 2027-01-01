@@ -24,6 +24,7 @@ faer = { version = "0.22", default-features = false, features = ["std", "linalg"
 rayon = "1.10"
 
 [features]
+accelerate = ["axtb-base/accelerate"]
 # GFN2's core matrices for the eigensolver benchmark (bench/linalg/dump); not a supported API.
 bench-internals = []
 
