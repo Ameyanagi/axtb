@@ -13,7 +13,8 @@ use faer::linalg::evd::{self_adjoint_evd, self_adjoint_evd_scratch, ComputeEigen
 use faer::linalg::triangular_solve::{solve_lower_triangular_in_place, solve_upper_triangular_in_place};
 use faer::{Mat, MatMut, MatRef, Par};
 
-/// The run-time LAPACK library of the SCF eigensolver: `Ok(None)` when `AXTB_LAPACK` is not
+/// With `accelerate` on macOS 15+, the linked framework is selected by default.
+/// Otherwise the run-time LAPACK library of the SCF eigensolver: `Ok(None)` when `AXTB_LAPACK` is not
 /// set, `Ok(Some(name and version))` when it is loaded, `Err(reason)` when `AXTB_LAPACK` names
 /// a library that cannot be used (faer runs instead). The variable is read and the library
 /// loaded once per process, by this call or the first SCF of 200 or more basis functions.
@@ -777,11 +778,19 @@ mod tests {
     /// request only, e.g.
     /// `AXTB_LAPACK=libmkl_rt.so.2 cargo test --release -p axtb-base --features linalg runtime_lapack -- --ignored`.
     #[test]
-    #[ignore = "needs AXTB_LAPACK naming a LAPACK library"]
+    #[cfg_attr(
+        not(all(target_os = "macos", feature = "accelerate")),
+        ignore = "needs AXTB_LAPACK naming a LAPACK library"
+    )]
     fn runtime_lapack_matches_faer() {
-        let lib = Lapack::from_env().unwrap().expect("AXTB_LAPACK names no library");
+        #[cfg(all(target_os = "macos", feature = "accelerate"))]
+        if Lapack::from_env().unwrap().is_none() {
+            // macOS 14 lacks per-thread BLAS controls.
+            return;
+        }
+        let lib = Lapack::from_env().unwrap().expect("no LAPACK library");
         eprintln!("library: {}", lib.describe());
-        let n = 240;
+        let n = if cfg!(all(target_os = "macos", feature = "accelerate")) { 603 } else { 240 };
         let mut seed = 7u64;
         let mut rnd = || {
             seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
@@ -812,6 +821,7 @@ mod tests {
         solver.solve_rest(f.as_ref(), &e2, &mut c4, k).unwrap();
         assert_eq!(c2.as_ref().subcols(0, k), c4.as_ref().subcols(0, k));
         check_eigenpairs(&f, &s, &e2, &c4, 1e-11);
+        assert!(solver.lapack.is_some(), "{}", solver.backend());
         solver.lapack = None;
         let (mut e3, mut c3) = (vec![0.0; n], Mat::<f64>::zeros(n, n));
         solver.solve(f.as_ref(), &mut e3, &mut c3).unwrap();

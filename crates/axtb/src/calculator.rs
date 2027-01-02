@@ -192,15 +192,24 @@ impl Calculator {
     }
 
     fn singlepoint_inner(&mut self, positions: &[[f64; 3]], want: &Want) -> Result<Gfn2Result> {
+        let predicted = want.md_prediction && self.given;
         let start = self.take_start();
         self.mol.set_positions(positions)?;
-        let scf = self.scf_options(want);
+        let mut scf = self.scf_options(want);
         // a guess from a distant geometry can hurt; retry once from scratch (inside the pool:
         // outside it the parallel kernels would run on rayon's global pool, i.e. on every core
         // instead of the `threads` asked for)
         let ladder = RetryLadder::warm_then_fresh(start.is_some());
-        let (res, _) = ladder
-            .climb(|rung| self.run_pooled(&scf, if rung.fresh { None } else { start.as_ref() }, want.gradient))?;
+        let (res, _) = ladder.climb(|rung| {
+            if predicted && !rung.fresh {
+                // A short extrapolation starts close to the solution. Mix more of
+                // each residual, keeping the ordinary damping for a fresh retry.
+                scf.damping = 0.6;
+            } else {
+                scf.damping = self.options.mixing.damping;
+            }
+            self.run_pooled(&scf, if rung.fresh { None } else { start.as_ref() }, want.gradient)
+        })?;
         self.start = Some(res.guess());
         Ok(res)
     }

@@ -12,6 +12,12 @@ program.
 
 License: LGPL-3.0-or-later, every crate, the CLI and the Python package ([License](#license)).
 
+The post [axtb: GFN2-xTB, g-xTB and GFN-FF in Rust, with analytic Hessians](https://thestacks.org/publications/axtb-tight-binding-in-rust)
+(The Stacks, doi:[10.82153/dqk7-wh19](https://doi.org/10.82153/dqk7-wh19)) describes axtb 0.3.0: its agreement with
+the reference programs, its speed and where it comes from, its analytic Hessians, and how it was made. Its
+[supporting pages](https://publications.afh.org/axtb-tight-binding-in-rust/si/v1/) hold the details, the data tables
+and the scripts that recompute every number. To cite axtb, see [Citing](#citing).
+
 ## Status
 
 | method or feature | validated against |
@@ -40,9 +46,12 @@ during development; the report's GPU rows come from it).
 
 ## Install
 
-axtb is built with Rust 1.89 or newer ([rustup](https://rustup.rs)) and needs nothing outside
-Cargo: no Fortran compiler, no BLAS or LAPACK. It is developed and tested on x86-64 Linux;
-other platforms are untested.
+The default build requires Rust 1.89 or newer ([rustup](https://rustup.rs)) and Cargo.
+The ReShiki fork's optional `accelerate` feature **requires macOS 13.3 or later**.
+Set `MACOSX_DEPLOYMENT_TARGET=13.3` or higher when building with this feature.
+The executable links the new LAPACK symbols at load time, before runtime solver
+selection. For deployment to earlier macOS releases, build without `accelerate`.
+See [Threads](#threads) for solver selection and fallback.
 
 **Released builds.** The Python package from PyPI, with wheels for x86-64 Linux
 (manylinux_2_28: glibc 2.28 or newer; Python 3.11 or newer, one abi3 wheel for all versions);
@@ -332,7 +341,18 @@ process, xtb conventions, seconds):
   well, with no warning (taxol, GFN2-xTB: analytic 2.89 s on 1 thread, 0.87 s on 8 on the
   laptop; numerical 39.7 s on 1 thread and 5.2 s on 8 on the node, `bench/results/hessian.json`;
   on a whole node 1.5 s on 32 threads and 1.1 s on 64, `bench/results/cluster-9985wx`).
-- **A LAPACK library for the SCF eigensolver** (optional): `AXTB_LAPACK=<path or soname>`
+- **Apple Accelerate on macOS** is available through the `accelerate` Cargo feature
+  on `axtb-driver`, `axtb` and `axtb-base`. ReShiki enables it for macOS workers.
+  For SCF problems with at least 200 basis functions, macOS 15 or later uses the
+  linked system LAPACK. Uniformly doubly occupied columns also use Accelerate
+  for the symmetric density product. Each Accelerate call uses single-threaded
+  BLAS and restores the previous setting afterward. Other calculation stages
+  retain the configured thread count. On macOS 13.3 through 14, the executable
+  loads but uses faer because per-thread BLAS controls require macOS 15.
+  Smaller problems and failed LAPACK solves also use faer.
+  Run `cargo test --release -p axtb-base --features accelerate --lib linalg` to
+  check the solver against faer. The macOS tests were run on Apple M4.
+- **A LAPACK library for the SCF eigensolver on Linux** (optional): `AXTB_LAPACK=<path or soname>`
   names Intel MKL (`libmkl_rt`), OpenBLAS, or AMD AOCL's `libflame.so` together with
   `AXTB_LAPACK_BLAS=<libblis-mt.so>`. The library is opened at run time (nothing is linked) and
   solves the SCF's symmetric eigenproblems from 200 basis functions on, threaded with the
@@ -1063,6 +1083,16 @@ docs/              specifications of the ports, validation, g-xTB feature covera
 bench/             accuracy/performance comparison suite and report
 reference/         upstream sources and programs (git-ignored; see reference/README.md)
 ```
+
+## Citing
+
+If you use axtb, please cite the post, together with the methods you run and the programs whose
+results axtb reproduces (the post's Credits section lists them):
+
+> Colton Hicks. axtb: GFN2-xTB, g-xTB and GFN-FF in Rust, with analytic Hessians. *The Stacks* (2026).
+> doi:[10.82153/dqk7-wh19](https://doi.org/10.82153/dqk7-wh19)
+
+[CITATION.cff](CITATION.cff) holds the same, for GitHub's "Cite this repository".
 
 ## License
 

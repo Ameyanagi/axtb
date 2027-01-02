@@ -30,9 +30,10 @@
 //! given thread count and differ between thread counts by round-off, as xtb's with MKL do; the
 //! rest of the faer path gives the same bits on every thread count.
 //!
-//! The symmetric eigenproblems of 200 or more rows run in a LAPACK library loaded at run
-//! time when the environment variable `AXTB_LAPACK` names one (see [`runtime_lapack`] and the
-//! README's Threads section); faer solves them otherwise, and when the library fails.
+//! For SCF eigenproblems of at least 200 rows, Linux can load the LAPACK library named by
+//! `AXTB_LAPACK` (see [`runtime_lapack`] and the README's Threads section). On macOS 15+ the
+//! optional `accelerate` feature uses Apple's linked LAPACK with per-thread single-thread mode.
+//! The default and fallback solver is faer.
 
 mod density;
 mod eigen;

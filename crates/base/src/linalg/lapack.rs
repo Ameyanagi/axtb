@@ -1,17 +1,19 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
-//! Optional LAPACK eigensolver loaded at run time (Intel MKL, OpenBLAS or AMD AOCL), for the
+//! Optional LAPACK eigensolver (Apple Accelerate, Intel MKL, OpenBLAS or AMD AOCL) for the
 //! SCF's symmetric eigenproblems: tridiagonal reduction (`dsytrd`), divide and conquer on the
 //! tridiagonal matrix (`dstedc`) and the back-transformation of the needed eigenvectors
-//! (`dormtr`), the sequence of xtb 6.8.0 (grimme-lab/xtb#1466). Nothing is linked into the
-//! build: on Linux the library is opened with `dlopen` when the environment variable
+//! (`dormtr`), the sequence of xtb 6.8.0 (grimme-lab/xtb#1466). On Linux the library is opened
+//! with `dlopen` when the environment variable
 //! `AXTB_LAPACK` names it (a path or a soname on the loader path, e.g. `libmkl_rt.so.2`); for
 //! AOCL `AXTB_LAPACK_BLAS` names the BLIS library that libFLAME needs, loaded first. The
 //! variables are read once per process, at the first SCF of 200 or more basis functions; later
 //! changes have no effect. faer stays the default, and the fallback when the library cannot be
 //! used ([`crate::linalg::runtime_lapack`] and `SinglePoint::eigensolver` say why; the CLI and
-//! the Python module warn). Other platforms always use faer.
+//! the Python module warn). With feature `accelerate`, macOS links the system
+//! framework and uses it when per-thread BLAS controls are available (macOS 15 and later).
+//! Other platforms always use faer.
 //!
-//! Threads: every call sets the library's thread count for the calling thread only
+//! Linux threads: every call sets the library's thread count for the calling thread only
 //! (`mkl_set_num_threads_local`, `openblas_set_num_threads_local`,
 //! `bli_thread_set_num_threads_local` with `omp_set_num_threads`) to the calculator's thread
 //! count and restores it afterwards. The library runs its own OpenMP threads while the
@@ -40,6 +42,9 @@ use std::ffi::{c_char, c_int};
 #[cfg(target_os = "linux")]
 use std::ffi::{c_void, CStr, CString};
 use std::sync::OnceLock;
+
+#[cfg(all(target_os = "macos", feature = "accelerate"))]
+pub(super) mod accelerate;
 
 type FInt = c_int;
 type L = usize; // hidden Fortran character-length argument
@@ -118,7 +123,7 @@ type dormtr_t = unsafe extern "C" fn(
     *const c_char,
     *const FInt,
     *const FInt,
-    *const f64,
+    *mut f64,
     *const FInt,
     *const f64,
     *mut f64,
@@ -171,7 +176,7 @@ unsafe extern "C" fn sequential(_threads: c_int) -> c_int {
 /// A loaded LAPACK library.
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 pub(crate) struct Lapack {
-    /// "mkl", "openblas" or "aocl".
+    /// "accelerate", "mkl", "openblas" or "aocl".
     pub name: &'static str,
     /// Version and threading information for logs.
     pub info: String,
@@ -180,9 +185,14 @@ pub(crate) struct Lapack {
     dormtr: dormtr_t,
     dsygst: dsygst_t,
     dtrsm: dtrsm_t,
+    #[cfg(all(target_os = "macos", feature = "accelerate"))]
+    threading: accelerate::Threading,
     /// The library's thread count for the calling thread.
+    #[cfg(not(all(target_os = "macos", feature = "accelerate")))]
     set_threads: unsafe extern "C" fn(c_int) -> c_int,
+    #[cfg(not(all(target_os = "macos", feature = "accelerate")))]
     omp_set: Option<unsafe extern "C" fn(c_int)>,
+    #[cfg(not(all(target_os = "macos", feature = "accelerate")))]
     omp_get: Option<unsafe extern "C" fn() -> c_int>,
 }
 
@@ -341,6 +351,9 @@ impl Lapack {
         static LIB: OnceLock<Result<Option<Lapack>, String>> = OnceLock::new();
         let lib = LIB.get_or_init(|| {
             let Some(path) = std::env::var("AXTB_LAPACK").ok().filter(|s| !s.is_empty()) else {
+                #[cfg(all(target_os = "macos", feature = "accelerate"))]
+                return Ok(accelerate::linked());
+                #[cfg(not(all(target_os = "macos", feature = "accelerate")))]
                 return Ok(None);
             };
             let blas = std::env::var("AXTB_LAPACK_BLAS").ok().filter(|s| !s.is_empty());
@@ -358,6 +371,7 @@ impl Lapack {
     }
 
     /// Run `f` with the library's thread count set to `threads` for the calling thread.
+    #[cfg(not(all(target_os = "macos", feature = "accelerate")))]
     fn with_threads<T>(&self, threads: usize, f: impl FnOnce() -> T) -> T {
         let t = threads.max(1) as c_int;
         // SAFETY: the libraries' documented thread-count setters and getters
@@ -514,6 +528,21 @@ impl LapackEig {
         let ldai = lda as FInt;
         let c = |b: u8| b as c_char;
         assert!(lda >= n.max(1) && a.len() >= lda * n.saturating_sub(1) + n && w.len() >= n);
+        // Accelerate's upper-triangle reduction and reflector application are
+        // faster on Apple silicon. Mirror in tiles to keep both sides cache-local.
+        #[cfg(all(target_os = "macos", feature = "accelerate"))]
+        let uplo = {
+            for start in (0..n).step_by(32) {
+                for j in start..n {
+                    for i in start..j.min(start + 32) {
+                        a[j * lda + i] = a[i * lda + j];
+                    }
+                }
+            }
+            c(b'U')
+        };
+        #[cfg(not(all(target_os = "macos", feature = "accelerate")))]
+        let uplo = c(b'L');
         // SAFETY: the library's documented routines on `a` (n x n at leading dimension lda,
         // checked above), `d`, `e`, `tau` and `z` (n x n) of this size, and work arrays of the
         // sizes the routines asked for
@@ -524,7 +553,7 @@ impl LapackEig {
             let mut qi: [FInt; 1] = [0];
             let m1: FInt = -1;
             (lib.dsytrd)(
-                &c(b'L'),
+                &uplo,
                 &ni,
                 a.as_mut_ptr(),
                 &ldai,
@@ -555,11 +584,11 @@ impl LapackEig {
             let liw = (qi[0] as usize).max(1);
             (lib.dormtr)(
                 &c(b'L'),
-                &c(b'L'),
+                &uplo,
                 &c(b'N'),
                 &ni,
                 &ni,
-                a.as_ptr(),
+                a.as_mut_ptr(),
                 &ldai,
                 self.tau.as_ptr(),
                 self.z.as_mut_ptr(),
@@ -581,7 +610,7 @@ impl LapackEig {
             let lwi = self.work.len() as FInt;
             let liwi = self.iwork.len() as FInt;
             (lib.dsytrd)(
-                &c(b'L'),
+                &uplo,
                 &ni,
                 a.as_mut_ptr(),
                 &ldai,
@@ -619,11 +648,11 @@ impl LapackEig {
                 let ki = kk as FInt;
                 (lib.dormtr)(
                     &c(b'L'),
-                    &c(b'L'),
+                    &uplo,
                     &c(b'N'),
                     &ni,
                     &ki,
-                    a.as_ptr(),
+                    a.as_mut_ptr(),
                     &ldai,
                     self.tau.as_ptr(),
                     self.z.as_mut_ptr(),

@@ -26,6 +26,7 @@ rayon = "1.10"
 faer = { version = "0.22", default-features = false, features = ["std", "linalg", "rayon"], optional = true }
 
 [features]
+accelerate = ["linalg"]
 # `axtb_base::linalg`: the SCF eigensolver, its run-time LAPACK library, density matrices and
 # linear solves, on faer; and `axtb_base::eeq`, the EEQ charge equations solved with them. Off by
 # default, so that axtb-d4 and axtb-solvation stay without faer.
